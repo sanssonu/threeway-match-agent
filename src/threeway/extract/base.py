@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
@@ -11,6 +12,8 @@ import pypdfium2 as pdfium
 from threeway.schemas import DocType, GoodsReceipt, Invoice, PurchaseOrder
 
 Doc = PurchaseOrder | GoodsReceipt | Invoice
+
+_PDFIUM_LOCK = threading.Lock()
 
 
 @dataclass
@@ -35,7 +38,8 @@ def image_bytes(path: Path, dpi: int = 150) -> tuple[bytes, str]:
     import io
 
     if path.suffix.lower() == ".pdf":
-        page = pdfium.PdfDocument(str(path))[0].render(scale=dpi / 72).to_pil().convert("RGB")
+        with _PDFIUM_LOCK:  # pdfium is not thread-safe: parallel rendering segfaulted
+            page = pdfium.PdfDocument(str(path))[0].render(scale=dpi / 72).to_pil().convert("RGB")
         buf = io.BytesIO()
         page.save(buf, format="PNG")
         return buf.getvalue(), "png"

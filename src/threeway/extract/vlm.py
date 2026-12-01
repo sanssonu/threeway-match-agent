@@ -51,8 +51,14 @@ class VlmExtractor:
     ):
         if client is None:
             import boto3
+            from botocore.config import Config
 
-            client = boto3.client("bedrock-runtime", region_name=region)
+            # parallel workers hit Bedrock rate limits: back off rather than fail the document
+            client = boto3.client(
+                "bedrock-runtime",
+                region_name=region,
+                config=Config(retries={"max_attempts": 10, "mode": "adaptive"}),
+            )
         self.client = client
         self.model_id = model_id
         self.name = f"vlm:{model_id}"

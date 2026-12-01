@@ -62,3 +62,41 @@ def test_rules_work_when_documents_print_no_line_tax_rate(kind, i):
     assert res.status == gt.expected_status, (gt.triplet_id, kind, res.reason_codes)
     assert set(gt.expected_reason_codes) <= set(res.reason_codes)
     assert not (set(res.reason_codes) - set(gt.expected_reason_codes)) & BLOCKING
+
+
+# --- duplicate detection must survive a misread vendor (found by the 150-triplet benchmark) ---
+def _dup_pair():
+    from threeway.synth.generate import generate_triplet
+
+    gt = generate_triplet(41, 3)
+    prior = gt.invoice.model_copy(deep=True)
+    return gt.invoice, prior
+
+
+def test_duplicate_found_when_address_is_read_into_the_vendor_name():
+    from threeway.rules import find_duplicate
+
+    inv, prior = _dup_pair()
+    inv.vendor = inv.vendor.model_copy(
+        update={"name": f"{inv.vendor.name} No. 7, 3rd Cross, KA 560058"}
+    )
+    assert find_duplicate(inv, [prior]) is not None
+
+
+def test_duplicate_found_with_a_wrong_vendor_when_number_total_and_date_all_match():
+    from threeway.rules import find_duplicate
+
+    inv, prior = _dup_pair()
+    inv.vendor = inv.vendor.model_copy(update={"name": "Completely Different Name"})
+    assert find_duplicate(inv, [prior]) is not None
+
+
+def test_different_vendor_same_number_but_other_total_is_not_a_duplicate():
+    from decimal import Decimal
+
+    from threeway.rules import find_duplicate
+
+    inv, prior = _dup_pair()
+    inv.vendor = inv.vendor.model_copy(update={"name": "Completely Different Name"})
+    inv.total = inv.total + Decimal(100)
+    assert find_duplicate(inv, [prior]) is None

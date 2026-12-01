@@ -125,3 +125,17 @@ def test_parse_textract():
     r = parse_expense(resp, DocType.INVOICE)
     assert r.doc.total == Decimal("1180.00") and r.doc.currency.value == "INR"
     assert r.doc.lines[0].sku == "FAS-1" and r.field_confidence["PO_NUMBER"] == pytest.approx(0.8)
+
+
+def test_pdf_rendering_is_safe_from_many_threads(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from threeway.extract.base import image_bytes
+    from threeway.synth.generate import generate_triplet
+    from threeway.synth.render import render_triplet
+
+    render_triplet(generate_triplet(3, 0, None, "clean"), tmp_path)
+    pdf = next(tmp_path.glob("*/po.*"))
+    with ThreadPoolExecutor(8) as pool:
+        sizes = list(pool.map(lambda _: len(image_bytes(pdf)[0]), range(32)))
+    assert len(set(sizes)) == 1

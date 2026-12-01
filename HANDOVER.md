@@ -6,8 +6,8 @@
 
 **Status at a glance:** the decision core (linking, line matching, rules, routing), the
 explanation step, the file-to-decision entry point and a Streamlit review queue are built and
-tested (2,590 tests passing). Extraction has been benchmarked on three Bedrock vision models
-(two prompt versions). BDA is verified end to end on a real invoice and its full benchmark run is
+tested (2,590 tests passing). Extraction has been benchmarked on three Bedrock vision models and BDA
+(150 triplets). BDA is verified end to end on a real invoice and its full benchmark run is
 recorded in section 4 (best on clean documents, highest straight-through, about 4x Haiku's cost). Textract is blocked by an organisation policy. Nothing is committed to git
 yet.
 
@@ -124,7 +124,7 @@ scoring under 0.75, a similarity-based line match under 0.60, or document confid
   command below).
 - `tests/`: `test_synth`, `test_extract`, `test_docile_script`, `test_rules`, `test_match`,
   `test_normalize`, `test_link`, `test_pipeline`, `test_eval_decisions`, `test_eval_extraction`,
-  `test_bda`, `test_bda_blueprints`, `test_explain_agent`, `test_review`. 2,590 tests, all passing
+  `test_bda`, `test_bda_blueprints`, `test_explain_agent`, `test_review`. 2,600 tests, all passing
   (with `DYLD_FALLBACK_LIBRARY_PATH` set); ruff is clean.
 - `app/review_app.py`: the Streamlit review queue (`uv sync --extra app`, then
   `uv run streamlit run app/review_app.py`). Shows the decision, explanation, rule evidence and the
@@ -217,6 +217,45 @@ rejected the output (62% header accuracy, 37% failures). The fix is one project 
 (`threeway-invoice-only`, `threeway-po-only`, `threeway-grn-only`), so BDA has only one blueprint
 to choose. The adapter now takes `BDA_PROJECT_ARN_PO`, `BDA_PROJECT_ARN_GRN` and
 `BDA_PROJECT_ARN_INVOICE`. Total BDA spend so far is about $6.84 (the invalid run was $3.60).
+
+### Bigger run: 150 triplets (80 bad cases), 4 engines (`eval/reports/extraction_150.md`)
+
+Data: `python -m threeway.synth --n 150 --seed 42 --out data/eval150` (the first 30 triplets are
+byte-identical to `data/eval30`, so their cached results were reused). All numbers include the
+duplicate-detection fix below. **0 false approvals for every engine.**
+
+| Engine | Header acc | Line F1 | Doc failures | Straight-through | Review | False exc. | Exc. precision | $/triplet |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| BDA (per-type projects) | 89.2% | 91.5% | 8.4% | 72.9% | 22.0% | 2.9% | 97.0% | $0.110 |
+| Nova Lite | 89.4% | 83.1% | 2.4% | 40.0% | 21.3% | 32.9% | 74.4% | $0.001 |
+| Nova Pro | 89.1% | 79.9% | 3.8% | 38.6% | 32.0% | 30.0% | 72.0% | $0.014 |
+| Haiku 4.5 | 84.7% | 81.1% | 9.8% | 50.0% | 39.3% | 15.7% | 80.4% | $0.024 |
+
+Spend for this run: about $17 (BDA $13.68, vision models about $3). The earlier BDA runs on the 30
+triplets cost about $6.84 more. Details of failures are in `eval/reports/failure_analysis.md` and
+summarised in the README.
+
+**The benchmark found a real bug.** Nova Lite read a vendor as "Sunrise Traders No. 7, 3rd Cross,
+..." (address merged into the name). `find_duplicate` required exactly equal vendor names, so a
+duplicated invoice was APPROVED (the first false approval in the project). Fixed in
+`rules.find_duplicate`: vendor matching is tolerant (one name containing the other's words), and
+the same number, total and date counts as a duplicate whatever the vendor reads as. Three tests
+added. The 1,000-case oracle and noise evals still show 0 false approvals.
+
+**Two infrastructure bugs found by running in parallel:** pdfium (PDF rasteriser) is not
+thread-safe and segfaulted (exit 139, no output); it now has a lock in `extract/base.py`. Bedrock
+rate-limits many parallel Nova calls ("reached max retries: 2"), so the client now uses 10 adaptive
+retries. A run that exits 139 or prints nothing is a crash, not a result.
+
+### Cross-engine agreement (`eval/reports/cross_check.md`, measured on the 150 triplets)
+
+Two engines read every document; disagreement lowers confidence (any difference in line
+quantities, prices or the total caps it at zero). Wired into `agent.decide(..., second=engine)`
+and `eval.extraction --cross-check ENGINE [--downgrade]` (free, reads the cache). Result: still 0
+false approvals. For the vision models the downgrade variant roughly halves false exceptions (Nova
+Pro 30.0% to 12.9%, Haiku 15.7% to 7.1%) and lifts exception precision to 83-88%, but costs 10-15
+points of straight-through rate and double the extraction cost. For BDA a second engine only lowers
+straight-through (72.9% to 43-49%).
 
 ### What went wrong along the way (worth knowing)
 
@@ -326,11 +365,9 @@ Done since the last update: benchmark v2 reviewed, BDA verified on a real invoic
 1. **Textract replacement** (optional). The owner ruled out Tesseract for now. The alternative is
    a standalone AWS account without the policy. Until then the README says Textract is blocked.
 2. **Retry Haiku 5.5** (one call); if it works, run it on the same 30 triplets (about $0.80).
-3. **A bigger run:** 100 or more triplets on the working engines (about $4-6), with
-   per-discrepancy-type results. Ask the owner first.
-4. **Cross-engine agreement:** compare two extractors per field to tell a real discrepancy from a
-   misread. This is the real fix for false exceptions. `confidence.field_agreement` exists but is
-   not wired into `agent.py`.
+3. **Real documents or a larger/harder synthetic run.** 150 synthetic triplets is done; the next
+   step is DocILE real documents (below) rather than more of the same generator.
+4. **Cross-engine agreement:** built and measured on the 150 triplets (see section 4).
 5. **Review queue follow-ups:** log reviewer corrections as new eval cases. Do not use SageMaker
    A2I (closed to new customers).
 6. **Improve line matching:** Bedrock embeddings for similarity, plus an LLM tie-break for

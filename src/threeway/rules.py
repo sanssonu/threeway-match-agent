@@ -13,6 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import yaml
+from rapidfuzz import fuzz
 
 from threeway.normalize import normalize_doc_number, normalize_vendor
 from threeway.schemas import (
@@ -72,16 +73,26 @@ def _by_no(lines: list[LineItem]) -> dict[int, LineItem]:
     return {ln.line_no: ln for ln in lines}
 
 
+def _same_vendor(a: str, b: str) -> bool:
+    """Equal after normalising, or one name contains the other's words. A VLM often reads the
+    address into the vendor name ('Sunrise Traders No. 7, 3rd Cross...'); an exact comparison
+    would then miss a duplicate and approve it."""
+    na, nb = normalize_vendor(a), normalize_vendor(b)
+    return bool(na and nb) and (na == nb or fuzz.token_set_ratio(na, nb) >= 95)
+
+
 def find_duplicate(invoice: Invoice, prior_invoices: list[Invoice]) -> Invoice | None:
-    """Same vendor and (same invoice number, or same total on the same date). Compared on
-    normalised values so 'INV-123' / 'inv 123' and 'Acme Ltd.' / 'ACME LIMITED' still collide."""
-    vendor = normalize_vendor(invoice.vendor.name)
+    """A prior invoice that is the same bill. Either the same (tolerantly matched) vendor with the
+    same invoice number, or the same total on the same date; or, whatever the vendor reads as,
+    the same number AND total AND date (a misread vendor must never hide a duplicate)."""
     number = normalize_doc_number(invoice.doc_number)
     for prior in prior_invoices:
-        if normalize_vendor(prior.vendor.name) != vendor:
-            continue
-        if normalize_doc_number(prior.doc_number) == number or (
-            prior.total == invoice.total and prior.issue_date == invoice.issue_date
+        same_number = normalize_doc_number(prior.doc_number) == number
+        same_amount_date = prior.total == invoice.total and prior.issue_date == invoice.issue_date
+        if same_number and same_amount_date:
+            return prior
+        if _same_vendor(prior.vendor.name, invoice.vendor.name) and (
+            same_number or same_amount_date
         ):
             return prior
     return None

@@ -27,7 +27,7 @@ import statistics
 import threading
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from eval.decisions import _distractor_pool
@@ -35,6 +35,7 @@ from eval.metrics import header_accuracy, line_item_f1
 from threeway.extract.base import ExtractionResult, Extractor
 from threeway.extract.confidence import document_confidence
 from threeway.pipeline import process
+from threeway.rules import Tolerances
 from threeway.schemas import (
     DocType,
     GoodsReceipt,
@@ -212,13 +213,20 @@ class TripletOutcome:
 
 
 def evaluate_engine(
-    runner: Runner, folders: list[Path], pool: list[GroundTruth]
+    runner: Runner,
+    folders: list[Path],
+    pool: list[GroundTruth],
+    second: Runner | None = None,
+    tol: Tolerances | None = None,
 ) -> list[TripletOutcome]:
+    """Score one engine. With ``second`` (a cache-only runner for another engine) the two
+    extractions are compared field by field and disagreement lowers document confidence."""
     out: list[TripletOutcome] = []
     for n, folder in enumerate(folders):
         gt = GroundTruth.model_validate_json((folder / "truth.json").read_text())
         truth = {DocType.PO: gt.po, DocType.GRN: gt.grn, DocType.INVOICE: gt.invoice}
         docs, hacc, lf1, failed, cost, lat = {}, {}, {}, 0, 0.0, 0.0
+        other: dict[DocType, object] = {}
         for dt, stem in _FILES.items():
             path = find_doc(folder, stem)
             res = runner.run(path, dt) if path else None
@@ -229,6 +237,10 @@ def evaluate_engine(
                 docs[dt] = res.doc
             if res:
                 cost, lat = cost + res.cost_usd, lat + res.latency_s
+            if second and path:
+                r2 = second.run(path, dt)
+                other[dt] = r2.doc
+                cost += r2.cost_usd  # cross-checking pays for both engines
             hdr = header_accuracy(docs[dt], truth[dt])
             hacc[dt.value] = sum(hdr.values()) / len(hdr) if hdr else 0.0
             lf1[dt.value] = line_item_f1(docs[dt], truth[dt])["f1"]
@@ -236,12 +248,15 @@ def evaluate_engine(
             status, codes = Status.NEEDS_REVIEW, ["EXTRACTION_FAILED"]
         else:
             others = [d for j, d in enumerate(pool) if j != n % len(pool)][:25]
-            conf = {k.value.lower(): document_confidence(v)[0] for k, v in docs.items()}
+            conf = {
+                k.value.lower(): document_confidence(v, other.get(k))[0] for k, v in docs.items()
+            }
             r = process(
                 docs[DocType.INVOICE],
                 [docs[DocType.PO], *(d.po for d in others)],
                 [docs[DocType.GRN], *(d.grn for d in others)],
                 gt.prior_invoices,
+                tol=tol,
                 doc_confidence=conf,
             )
             status, codes = r.status, r.reason_codes
@@ -270,6 +285,14 @@ def summarise(rows: list[TripletOutcome]) -> dict:
             "bad_cases": len(bad),
             "stp": sum(r.got == Status.APPROVE for r in good) / len(good) if good else None,
             "review": sum(r.got == Status.NEEDS_REVIEW for r in rs) / len(rs) if rs else 0,
+            # clean triplets wrongly flagged EXCEPTION (an extraction error shown as a discrepancy)
+            "false_exc": sum(r.got == Status.EXCEPTION for r in good) / len(good) if good else None,
+            # of everything flagged EXCEPTION, the share that really was bad
+            "exc_precision": (
+                sum(r.expected != Status.APPROVE for r in rs if r.got == Status.EXCEPTION) / n_exc
+                if (n_exc := sum(r.got == Status.EXCEPTION for r in rs))
+                else None
+            ),
         }
 
     by_level: dict[str, list[TripletOutcome]] = defaultdict(list)
@@ -284,8 +307,8 @@ def to_markdown(results: dict[str, dict], n: int, spent: dict[str, float]) -> st
         f"# Extraction benchmark: {n} synthetic triplets (3 documents each)",
         "",
         "| Engine | Level | n | Header acc | Line F1 | Doc failures | $/triplet | s/triplet "
-        "| False approvals | STP | Review |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| False approvals | STP | Review | False exc. | Exc. precision |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for eng, summ in results.items():
         for level, m in summ.items():
@@ -293,7 +316,8 @@ def to_markdown(results: dict[str, dict], n: int, spent: dict[str, float]) -> st
                 f"| {eng} | {level} | {m['n']} | {pct(m['header_acc'])} | {pct(m['line_f1'])} | "
                 f"{pct(m['doc_failure_rate'])} | ${m['cost_per_triplet']:.4f} | "
                 f"{m['latency_per_triplet']:.1f} | **{m['false_approvals']}**/{m['bad_cases']} | "
-                f"{pct(m['stp'])} | {pct(m['review'])} |"
+                f"{pct(m['stp'])} | {pct(m['review'])} | {pct(m.get('false_exc'))} | "
+                f"{pct(m.get('exc_precision'))} |"
             )
     lines += [
         "",
@@ -319,6 +343,16 @@ def main() -> None:
     ap.add_argument("--cache-only", action="store_true", help="re-score from cache; no AWS calls")
     ap.add_argument("--out", type=Path)
     ap.add_argument(
+        "--cross-check",
+        default=None,
+        help="second engine (cache-only, free): disagreement lowers confidence",
+    )
+    ap.add_argument(
+        "--downgrade",
+        action="store_true",
+        help="with --cross-check: a low-confidence EXCEPTION becomes NEEDS_REVIEW",
+    )
+    ap.add_argument(
         "--workers", type=int, default=1, help="parallel calls per engine (try 8 for BDA)"
     )
     a = ap.parse_args()
@@ -333,7 +367,15 @@ def main() -> None:
         try:
             if a.workers > 1 and not a.cache_only:
                 prefetch(runner, folders, a.workers)
-            rows = evaluate_engine(runner, folders, pool)
+            second = None
+            if a.cross_check:
+                second = Runner(
+                    make_engine(a.cross_check, a.region), a.cache, max_usd=0.0, cache_only=True
+                )
+            tol = replace(Tolerances.from_yaml(), downgrade_low_conf_exceptions=a.downgrade)
+            rows = evaluate_engine(runner, folders, pool, second, tol if second else None)
+            if second:
+                key = f"{key}+{a.cross_check}" + ("+dg" if a.downgrade else "")
         except BudgetExceeded as e:
             print(f"[{key}] STOPPED: {e}")
             break

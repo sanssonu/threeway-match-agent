@@ -19,6 +19,7 @@ from threeway.extract.base import Extractor
 from threeway.extract.confidence import document_confidence
 from threeway.link import link_documents
 from threeway.pipeline import process
+from threeway.rules import Tolerances
 from threeway.schemas import (
     DocType,
     GoodsReceipt,
@@ -40,9 +41,14 @@ def decide(
     explainer: LlmExplainer | None = None,
     extra_pos: list[PurchaseOrder] | None = None,
     extra_grns: list[GoodsReceipt] | None = None,
+    second: Extractor | None = None,
+    tol: Tolerances | None = None,
 ) -> MatchResult:
     """Extract the documents and return the match decision.
 
+    ``second`` is an optional second engine: both read every document and any disagreement lowers
+    that document's confidence (more review; set ``tol.downgrade_low_conf_exceptions`` to turn an
+    exception that may be a misread into a review). It never changes a decision to APPROVE.
     ``extra_pos`` / ``extra_grns`` are already-known candidate documents (e.g. from an ERP) that
     join the extracted ones in linking.
     """
@@ -69,13 +75,21 @@ def decide(
         return attach(result, explainer)
 
     link, grn = link_documents(invoice, pos, grns)
-    conf = {"invoice": document_confidence(invoice)[0]}
+    twin: dict[int, object] = {}  # id(document) -> the same document read by the second engine
+    if second is not None:
+        for doc, path, dt in [
+            (invoice, invoice_path, DocType.INVOICE),
+            *((d, p, DocType.PO) for d, p in zip(pos, po_paths, strict=False) if d is link.po),
+            *((d, p, DocType.GRN) for d, p in zip(grns, grn_paths, strict=False) if d is grn),
+        ]:
+            twin[id(doc)] = second.extract(path, dt).doc
+    conf = {"invoice": document_confidence(invoice, twin.get(id(invoice)))[0]}
     if link.po is not None:
-        conf["po"] = document_confidence(link.po)[0]
+        conf["po"] = document_confidence(link.po, twin.get(id(link.po)))[0]
     if grn is not None:
-        conf["grn"] = document_confidence(grn)[0]
+        conf["grn"] = document_confidence(grn, twin.get(id(grn)))[0]
 
-    result = process(invoice, pos, grns, prior_invoices, doc_confidence=conf)
+    result = process(invoice, pos, grns, prior_invoices, tol=tol, doc_confidence=conf)
     if failed:
         # An unreadable PO/GRN might have been the right one, so a missing link is not "unmatched".
         result.evidence["extraction_errors"] = failed
@@ -97,12 +111,14 @@ def main() -> None:
     ap.add_argument("--grns", type=Path, nargs="+", required=True, help="candidate GRNs")
     ap.add_argument("--engine", default="nova-lite", help="key from eval.extraction.ENGINES")
     ap.add_argument("--region", default="ap-southeast-2")
+    ap.add_argument("--cross-check", default=None, help="second engine key; disagreement => review")
     ap.add_argument("--llm-explain", default=None, help="Bedrock model id for the LLM note")
     args = ap.parse_args()
 
     explainer = LlmExplainer(args.llm_explain, region=args.region) if args.llm_explain else None
+    second = _engine(args.cross_check, args.region) if args.cross_check else None
     result = decide(_engine(args.engine, args.region), args.invoice, args.pos, args.grns,
-                    explainer=explainer)  # fmt: skip
+                    explainer=explainer, second=second)  # fmt: skip
     print(result.explanation)
     print(json.dumps({"status": result.status.value, "reason_codes": result.reason_codes}))
 

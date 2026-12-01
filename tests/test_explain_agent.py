@@ -104,3 +104,29 @@ def test_agent_unreadable_po_never_approves():
     docs, inv, pos, grns = _files(generate_triplet(7, 3, Discrepancy.CLEAN))
     res = decide(FakeExtractor(docs, fail={"po.pdf"}), inv, pos, grns)
     assert res.status == Status.NEEDS_REVIEW and EXTRACTION_FAILED in res.reason_codes
+
+
+def test_field_agreement_flags_a_misread_quantity():
+    from decimal import Decimal
+
+    from threeway.extract.confidence import field_agreement
+
+    gt = generate_triplet(7, 4, Discrepancy.CLEAN)
+    a = gt.invoice
+    b = a.model_copy(deep=True)
+    assert all(field_agreement(a, b).values())
+    b.lines[0].quantity += Decimal(1)
+    assert not field_agreement(a, b)["line_values"]
+
+
+def test_agent_second_engine_disagreement_never_approves():
+    gt = generate_triplet(7, 5, Discrepancy.CLEAN)
+    docs, inv, pos, grns = _files(gt)
+    twin = gt.invoice.model_copy(deep=True)
+    twin.lines[0].quantity += 1  # second engine misreads a quantity
+    other = FakeExtractor({**docs, "inv.pdf": twin})
+    assert decide(FakeExtractor(docs), inv, pos, grns, second=FakeExtractor(docs)).status == (
+        Status.APPROVE
+    )
+    res = decide(FakeExtractor(docs), inv, pos, grns, second=other)
+    assert res.status == Status.NEEDS_REVIEW and "LOW_EXTRACTION_CONFIDENCE" in res.reason_codes
