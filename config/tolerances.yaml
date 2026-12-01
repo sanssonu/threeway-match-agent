@@ -1,0 +1,11 @@
+# Tolerances for the deterministic rules engine. Change here, not in code.
+price_variance_pct: 2.0      # |invoice - PO unit price| / PO price above this -> PRICE_VARIANCE
+over_receipt_abs: 0          # received qty may exceed ordered qty by at most this (else OVER_RECEIPT)
+qty_over_abs: 0              # invoiced qty may exceed received qty by at most this (units)
+tax_abs: 0.05                # allowed gap between stated and recomputed tax (rounding)
+total_abs: 0.05              # allowed gap in subtotal / total / line arithmetic (rounding)
+
+# Routing: an otherwise-APPROVE decision goes to a human when evidence is weak.
+min_alignment_score: 0.60       # similarity-based line match below this is not trusted
+min_fallback_link_score: 0.75   # PO linked without a reference needs at least this score
+min_doc_confidence: 0.80        # extraction confidence per document (see extract/confidence.py)

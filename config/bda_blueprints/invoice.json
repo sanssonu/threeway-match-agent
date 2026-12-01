@@ -1,0 +1,132 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "description": "A supplier invoice with header fields and a table of line items.",
+  "class": "Invoice",
+  "type": "object",
+  "definitions": {
+    "LineItem": {
+      "type": "object",
+      "properties": {
+        "line_no": {
+          "type": "number",
+          "inferenceType": "explicit",
+          "instruction": "Line number as printed."
+        },
+        "sku": {
+          "type": "string",
+          "inferenceType": "explicit",
+          "instruction": "Item code / SKU as printed; leave empty if the line has none."
+        },
+        "description": {
+          "type": "string",
+          "inferenceType": "explicit",
+          "instruction": "Item description as printed."
+        },
+        "quantity": {
+          "type": "number",
+          "inferenceType": "explicit",
+          "instruction": "Quantity as printed. On a goods receipt this is the quantity received."
+        },
+        "uom": {
+          "type": "string",
+          "inferenceType": "explicit",
+          "instruction": "Unit of measure as printed, e.g. EA, BOX, KG."
+        },
+        "unit_price": {
+          "type": "number",
+          "inferenceType": "explicit",
+          "instruction": "Unit price as printed. Do not recalculate."
+        },
+        "line_total": {
+          "type": "number",
+          "inferenceType": "explicit",
+          "instruction": "Line total as printed. Do not recalculate."
+        },
+        "tax_rate": {
+          "type": "number",
+          "inferenceType": "explicit",
+          "instruction": "Tax rate in percent for this line, e.g. 18 for 18%, if printed."
+        }
+      }
+    }
+  },
+  "properties": {
+    "doc_number": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The document number printed on the supplier invoice (not the PO number)."
+    },
+    "vendor_name": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "Name of the supplier / vendor, exactly as printed."
+    },
+    "vendor_tax_id": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "Supplier tax ID (GSTIN, VAT or EIN), exactly as printed."
+    },
+    "vendor_address": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "Supplier address as printed, on one line."
+    },
+    "buyer_name": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "Name of the buyer / customer company, exactly as printed."
+    },
+    "buyer_tax_id": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "Buyer tax ID, exactly as printed."
+    },
+    "buyer_address": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "Buyer address as printed, on one line."
+    },
+    "issue_date": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The document date in YYYY-MM-DD format."
+    },
+    "currency": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "ISO currency code: INR, USD or EUR."
+    },
+    "po_reference": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The purchase order number this document refers to, if printed."
+    },
+    "payment_terms": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "Payment terms such as 'Net 30', if printed."
+    },
+    "subtotal": {
+      "type": "number",
+      "inferenceType": "explicit",
+      "instruction": "Subtotal before tax, exactly as printed. Do not recalculate."
+    },
+    "tax_total": {
+      "type": "number",
+      "inferenceType": "explicit",
+      "instruction": "Total tax amount, exactly as printed. Do not recalculate."
+    },
+    "total": {
+      "type": "number",
+      "inferenceType": "explicit",
+      "instruction": "Grand total, exactly as printed. Do not recalculate."
+    },
+    "lines": {
+      "type": "array",
+      "instruction": "Every line item row in the supplier invoice table, in order.",
+      "items": {
+        "$ref": "#/definitions/LineItem"
+      }
+    }
+  }
+}

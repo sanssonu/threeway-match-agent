@@ -1,0 +1,120 @@
+{
+  "n": 1000,
+  "seed": 42,
+  "noise": "none",
+  "downgrade": false,
+  "overall": {
+    "n": 1000,
+    "expected_exceptions": 514,
+    "expected_approvals": 486,
+    "false_approvals": 0,
+    "exception_recall": 1.0,
+    "exact_recall": 1.0,
+    "stp_rate": 1.0,
+    "false_exception_rate": 0.0,
+    "exception_precision": 1.0,
+    "review_rate": 0.0
+  },
+  "per_type": {
+    "CLEAN": {
+      "n": 213,
+      "approved": 213,
+      "exception": 0,
+      "review": 0,
+      "false_approvals": 0,
+      "recall": null,
+      "exact_recall": null
+    },
+    "DESCRIPTION_DRIFT": {
+      "n": 58,
+      "approved": 58,
+      "exception": 0,
+      "review": 0,
+      "false_approvals": 0,
+      "recall": null,
+      "exact_recall": null
+    },
+    "DUPLICATE_INVOICE": {
+      "n": 83,
+      "approved": 0,
+      "exception": 83,
+      "review": 0,
+      "false_approvals": 0,
+      "recall": 1.0,
+      "exact_recall": 1.0
+    },
+    "EXTRA_LINE": {
+      "n": 91,
+      "approved": 0,
+      "exception": 91,
+      "review": 0,
+      "false_approvals": 0,
+      "recall": 1.0,
+      "exact_recall": 1.0
+    },
+    "MISSING_LINE": {
+      "n": 68,
+      "approved": 68,
+      "exception": 0,
+      "review": 0,
+      "false_approvals": 0,
+      "recall": null,
+      "exact_recall": null
+    },
+    "MISSING_PO_REF": {
+      "n": 65,
+      "approved": 65,
+      "exception": 0,
+      "review": 0,
+      "false_approvals": 0,
+      "recall": null,
+      "exact_recall": null
+    },
+    "PRICE_VARIANCE": {
+      "n": 92,
+      "approved": 42,
+      "exception": 50,
+      "review": 0,
+      "false_approvals": 0,
+      "recall": 1.0,
+      "exact_recall": 1.0
+    },
+    "QTY_OVERBILLED": {
+      "n": 82,
+      "approved": 0,
+      "exception": 82,
+      "review": 0,
+      "false_approvals": 0,
+      "recall": 1.0,
+      "exact_recall": 1.0
+    },
+    "SHORT_SHIPMENT": {
+      "n": 78,
+      "approved": 40,
+      "exception": 38,
+      "review": 0,
+      "false_approvals": 0,
+      "recall": 1.0,
+      "exact_recall": 1.0
+    },
+    "TAX_ERROR": {
+      "n": 80,
+      "approved": 0,
+      "exception": 80,
+      "review": 0,
+      "false_approvals": 0,
+      "recall": 1.0,
+      "exact_recall": 1.0
+    },
+    "TOTAL_MISMATCH": {
+      "n": 90,
+      "approved": 0,
+      "exception": 90,
+      "review": 0,
+      "false_approvals": 0,
+      "recall": 1.0,
+      "exact_recall": 1.0
+    }
+  },
+  "false_approval_ids": []
+}

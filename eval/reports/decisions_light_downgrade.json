@@ -1,0 +1,120 @@
+{
+  "n": 1000,
+  "seed": 42,
+  "noise": "light",
+  "downgrade": true,
+  "overall": {
+    "n": 1000,
+    "expected_exceptions": 514,
+    "expected_approvals": 486,
+    "false_approvals": 0,
+    "exception_recall": 1.0,
+    "exact_recall": 0.9649805447470817,
+    "stp_rate": 0.8600823045267489,
+    "false_exception_rate": 0.10082304526748971,
+    "exception_precision": 0.9104204753199269,
+    "review_rate": 0.035
+  },
+  "per_type": {
+    "CLEAN": {
+      "n": 213,
+      "approved": 181,
+      "exception": 25,
+      "review": 7,
+      "false_approvals": 0,
+      "recall": null,
+      "exact_recall": null
+    },
+    "DESCRIPTION_DRIFT": {
+      "n": 58,
+      "approved": 54,
+      "exception": 3,
+      "review": 1,
+      "false_approvals": 0,
+      "recall": null,
+      "exact_recall": null
+    },
+    "DUPLICATE_INVOICE": {
+      "n": 83,
+      "approved": 0,
+      "exception": 83,
+      "review": 0,
+      "false_approvals": 0,
+      "recall": 1.0,
+      "exact_recall": 1.0
+    },
+    "EXTRA_LINE": {
+      "n": 91,
+      "approved": 0,
+      "exception": 84,
+      "review": 7,
+      "false_approvals": 0,
+      "recall": 1.0,
+      "exact_recall": 0.9230769230769231
+    },
+    "MISSING_LINE": {
+      "n": 68,
+      "approved": 60,
+      "exception": 6,
+      "review": 2,
+      "false_approvals": 0,
+      "recall": null,
+      "exact_recall": null
+    },
+    "MISSING_PO_REF": {
+      "n": 65,
+      "approved": 54,
+      "exception": 8,
+      "review": 3,
+      "false_approvals": 0,
+      "recall": null,
+      "exact_recall": null
+    },
+    "PRICE_VARIANCE": {
+      "n": 92,
+      "approved": 35,
+      "exception": 49,
+      "review": 8,
+      "false_approvals": 0,
+      "recall": 1.0,
+      "exact_recall": 0.92
+    },
+    "QTY_OVERBILLED": {
+      "n": 82,
+      "approved": 0,
+      "exception": 78,
+      "review": 4,
+      "false_approvals": 0,
+      "recall": 1.0,
+      "exact_recall": 0.926829268292683
+    },
+    "SHORT_SHIPMENT": {
+      "n": 78,
+      "approved": 34,
+      "exception": 41,
+      "review": 3,
+      "false_approvals": 0,
+      "recall": 1.0,
+      "exact_recall": 0.9736842105263158
+    },
+    "TAX_ERROR": {
+      "n": 80,
+      "approved": 0,
+      "exception": 80,
+      "review": 0,
+      "false_approvals": 0,
+      "recall": 1.0,
+      "exact_recall": 1.0
+    },
+    "TOTAL_MISMATCH": {
+      "n": 90,
+      "approved": 0,
+      "exception": 90,
+      "review": 0,
+      "false_approvals": 0,
+      "recall": 1.0,
+      "exact_recall": 1.0
+    }
+  },
+  "false_approval_ids": []
+}

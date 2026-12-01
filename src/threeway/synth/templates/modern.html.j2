@@ -1,0 +1,21 @@
+<html><head><meta charset="utf-8"><style>
+@page { size: A4; margin: 0; }
+body { font-family: Helvetica, Arial, sans-serif; font-size: 10pt; color:#222; margin:0; }
+.band { background:#1f4e79; color:#fff; padding:22px 28px; } .band h1 { margin:0; font-size:22pt; font-weight:300; }
+.band .n { float:right; text-align:right; margin-top:-30px; }
+.body { padding:20px 28px; } .cols { display:flex; justify-content:space-between; margin-bottom:16px; }
+.cols div { width:48%; } .lbl { color:#1f4e79; text-transform:uppercase; font-size:8pt; font-weight:bold; }
+table { width:100%; border-collapse:collapse; } th { text-align:left; color:#1f4e79; border-bottom:2px solid #1f4e79; padding:6px 4px; }
+td { padding:6px 4px; border-bottom:1px solid #ddd; } .r { text-align:right; }
+.tot { width:40%; margin-left:60%; margin-top:14px; } .tot td { border:none; } .g { font-size:13pt; font-weight:bold; }
+</style></head><body>
+<div class="band"><h1>{{ L.title }}</h1><div class="n">{{ L.number }} {{ d.doc_number }}<br>{{ d.issue_date.strftime('%B %d, %Y') }}</div></div>
+<div class="body"><div class="cols"><div><span class="lbl">{{ L.from }}</span><br><b>{{ d.vendor.name }}</b><br>{{ d.vendor.address }}<br>{{ d.vendor.tax_id or '' }}</div>
+<div><span class="lbl">{{ L.to }}</span><br><b>{{ d.buyer.name }}</b><br>{{ d.buyer.address }}<br>
+{% if d.po_reference %}<span class="lbl">Your order</span> {{ d.po_reference }}{% endif %}</div></div>
+<table><thead><tr><th>Item</th><th>Description</th><th class="r">{{ L.qty }}</th>{% if priced %}<th class="r">Rate</th><th class="r">Total ({{ d.currency.value }})</th>{% endif %}</tr></thead><tbody>
+{% for l in d.lines %}<tr><td>{{ l.sku or '-' }}</td><td>{{ l.description }}</td><td class="r">{{ l.quantity }} {{ l.uom }}</td>
+{% if priced %}<td class="r">{{ l.unit_price }}</td><td class="r">{{ l.line_total }}</td>{% endif %}</tr>{% endfor %}</tbody></table>
+{% if priced %}<table class="tot"><tr><td>Sub total</td><td class="r">{{ d.subtotal }}</td></tr><tr><td>Tax</td><td class="r">{{ d.tax_total }}</td></tr>
+<tr class="g"><td>Amount due</td><td class="r">{{ d.total }}</td></tr></table>{% if d.payment_terms %}<p>Terms: {{ d.payment_terms }}</p>{% endif %}{% endif %}
+</div></body></html>

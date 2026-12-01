@@ -1,0 +1,52 @@
+{
+  "bda": {
+    "all": {
+      "n": 30,
+      "header_acc": 0.8578703703703704,
+      "line_f1": 0.8777777777777778,
+      "doc_failure_rate": 0.12222222222222222,
+      "cost_per_triplet": 0.108,
+      "latency_per_triplet": 63.25747272359949,
+      "false_approvals": 0,
+      "bad_cases": 16,
+      "stp": 0.6428571428571429,
+      "review": 0.3333333333333333
+    },
+    "clean": {
+      "n": 10,
+      "header_acc": 0.9888888888888889,
+      "line_f1": 1.0,
+      "doc_failure_rate": 0.0,
+      "cost_per_triplet": 0.12,
+      "latency_per_triplet": 66.87136522510045,
+      "false_approvals": 0,
+      "bad_cases": 5,
+      "stp": 1.0,
+      "review": 0.0
+    },
+    "photo": {
+      "n": 10,
+      "header_acc": 0.7652777777777777,
+      "line_f1": 0.8,
+      "doc_failure_rate": 0.2,
+      "cost_per_triplet": 0.096,
+      "latency_per_triplet": 50.93731346659915,
+      "false_approvals": 0,
+      "bad_cases": 7,
+      "stp": 0.3333333333333333,
+      "review": 0.6
+    },
+    "scanned": {
+      "n": 10,
+      "header_acc": 0.8194444444444444,
+      "line_f1": 0.8333333333333334,
+      "doc_failure_rate": 0.16666666666666666,
+      "cost_per_triplet": 0.10800000000000001,
+      "latency_per_triplet": 71.96373947909888,
+      "false_approvals": 0,
+      "bad_cases": 4,
+      "stp": 0.5,
+      "review": 0.4
+    }
+  }
+}

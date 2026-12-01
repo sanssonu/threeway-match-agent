@@ -1,0 +1,24 @@
+<html><head><meta charset="utf-8"><style>
+@page { size: A4; margin: 18mm; }
+body { font-family: "Times New Roman", serif; font-size: 11pt; color:#111; }
+h1 { text-align:center; letter-spacing:2px; border-bottom:2px solid #000; padding-bottom:4px; }
+table { width:100%; border-collapse:collapse; margin-top:10px; }
+th,td { border:1px solid #444; padding:4px 6px; } th { background:#eee; }
+.r { text-align:right; } .meta td { border:none; padding:2px 4px; }
+</style></head><body>
+<h1>{{ L.title }}</h1>
+<table class="meta"><tr>
+<td><b>{{ L.from }}:</b><br>{{ d.vendor.name }}<br>{{ d.vendor.address }}<br>{% if d.vendor.tax_id %}Tax ID: {{ d.vendor.tax_id }}{% endif %}</td>
+<td><b>{{ L.to }}:</b><br>{{ d.buyer.name }}<br>{{ d.buyer.address }}</td>
+<td><b>{{ L.number }}:</b> {{ d.doc_number }}<br><b>Date:</b> {{ d.issue_date.strftime('%d/%m/%Y') }}<br>
+{% if d.po_reference %}<b>PO Ref:</b> {{ d.po_reference }}<br>{% endif %}<b>Currency:</b> {{ d.currency.value }}</td></tr></table>
+<table><thead><tr><th>#</th><th>SKU</th><th>Description</th><th>{{ L.qty }}</th><th>UoM</th>
+{% if priced %}<th>Unit Price</th><th>Amount</th>{% endif %}</tr></thead><tbody>
+{% for l in d.lines %}<tr><td>{{ l.line_no }}</td><td>{{ l.sku or '' }}</td><td>{{ l.description }}</td>
+<td class="r">{{ l.quantity }}</td><td>{{ l.uom }}</td>
+{% if priced %}<td class="r">{{ l.unit_price }}</td><td class="r">{{ l.line_total }}</td>{% endif %}</tr>{% endfor %}
+</tbody></table>
+{% if priced %}<table style="width:45%;margin-left:55%"><tr><td>Subtotal</td><td class="r">{{ d.subtotal }}</td></tr>
+<tr><td>Tax</td><td class="r">{{ d.tax_total }}</td></tr><tr><th>Total</th><th class="r">{{ d.total }}</th></tr></table>
+{% if d.payment_terms %}<p>Payment terms: {{ d.payment_terms }}</p>{% endif %}{% endif %}
+</body></html>

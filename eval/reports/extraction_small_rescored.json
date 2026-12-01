@@ -1,0 +1,152 @@
+{
+  "haiku45": {
+    "all": {
+      "n": 30,
+      "header_acc": 0.8074074074074074,
+      "line_f1": 0.8160967119300453,
+      "doc_failure_rate": 0.1111111111111111,
+      "cost_per_triplet": 0.0215787,
+      "latency_per_triplet": 29.75961686656689,
+      "false_approvals": 0,
+      "bad_cases": 16,
+      "stp": 0.5,
+      "review": 0.43333333333333335
+    },
+    "clean": {
+      "n": 10,
+      "header_acc": 0.936574074074074,
+      "line_f1": 0.9891534391534392,
+      "doc_failure_rate": 0.0,
+      "cost_per_triplet": 0.0236841,
+      "latency_per_triplet": 18.9109853665992,
+      "false_approvals": 0,
+      "bad_cases": 5,
+      "stp": 0.8,
+      "review": 0.0
+    },
+    "photo": {
+      "n": 10,
+      "header_acc": 0.6208333333333333,
+      "line_f1": 0.6194805194805195,
+      "doc_failure_rate": 0.3,
+      "cost_per_triplet": 0.01682285,
+      "latency_per_triplet": 12.41509278329977,
+      "false_approvals": 0,
+      "bad_cases": 7,
+      "stp": 0.0,
+      "review": 0.9
+    },
+    "scanned": {
+      "n": 10,
+      "header_acc": 0.8648148148148149,
+      "line_f1": 0.8396561771561771,
+      "doc_failure_rate": 0.03333333333333333,
+      "cost_per_triplet": 0.024229149999999998,
+      "latency_per_triplet": 57.95277244980171,
+      "false_approvals": 0,
+      "bad_cases": 4,
+      "stp": 0.5,
+      "review": 0.4
+    }
+  },
+  "nova-pro": {
+    "all": {
+      "n": 30,
+      "header_acc": 0.8486111111111111,
+      "line_f1": 0.859376753859676,
+      "doc_failure_rate": 0.044444444444444446,
+      "cost_per_triplet": 0.012571803999999999,
+      "latency_per_triplet": 29.104599205699135,
+      "false_approvals": 0,
+      "bad_cases": 16,
+      "stp": 0.21428571428571427,
+      "review": 0.5666666666666667
+    },
+    "clean": {
+      "n": 10,
+      "header_acc": 0.9,
+      "line_f1": 0.9666666666666666,
+      "doc_failure_rate": 0.0,
+      "cost_per_triplet": 0.012543216,
+      "latency_per_triplet": 16.41466965000054,
+      "false_approvals": 0,
+      "bad_cases": 5,
+      "stp": 0.2,
+      "review": 0.5
+    },
+    "photo": {
+      "n": 10,
+      "header_acc": 0.7564814814814815,
+      "line_f1": 0.6525766485254152,
+      "doc_failure_rate": 0.13333333333333333,
+      "cost_per_triplet": 0.011802756000000001,
+      "latency_per_triplet": 15.833702512598393,
+      "false_approvals": 0,
+      "bad_cases": 7,
+      "stp": 0.0,
+      "review": 0.7
+    },
+    "scanned": {
+      "n": 10,
+      "header_acc": 0.889351851851852,
+      "line_f1": 0.9588869463869465,
+      "doc_failure_rate": 0.0,
+      "cost_per_triplet": 0.01336944,
+      "latency_per_triplet": 55.065425454498474,
+      "false_approvals": 0,
+      "bad_cases": 4,
+      "stp": 0.3333333333333333,
+      "review": 0.5
+    }
+  },
+  "nova-lite": {
+    "all": {
+      "n": 30,
+      "header_acc": 0.8589506172839506,
+      "line_f1": 0.8411419216854,
+      "doc_failure_rate": 0.022222222222222223,
+      "cost_per_triplet": 0.0009544605,
+      "latency_per_triplet": 10.291467731900532,
+      "false_approvals": 0,
+      "bad_cases": 16,
+      "stp": 0.2857142857142857,
+      "review": 0.43333333333333335
+    },
+    "clean": {
+      "n": 10,
+      "header_acc": 0.9055555555555556,
+      "line_f1": 0.9579365079365079,
+      "doc_failure_rate": 0.0,
+      "cost_per_triplet": 0.0009451008,
+      "latency_per_triplet": 9.612366249800834,
+      "false_approvals": 0,
+      "bad_cases": 5,
+      "stp": 0.4,
+      "review": 0.3
+    },
+    "photo": {
+      "n": 10,
+      "header_acc": 0.8064814814814815,
+      "line_f1": 0.6686652477956826,
+      "doc_failure_rate": 0.06666666666666667,
+      "cost_per_triplet": 0.0009286263,
+      "latency_per_triplet": 9.760708350201458,
+      "false_approvals": 0,
+      "bad_cases": 7,
+      "stp": 0.0,
+      "review": 0.5
+    },
+    "scanned": {
+      "n": 10,
+      "header_acc": 0.8648148148148149,
+      "line_f1": 0.8968240093240093,
+      "doc_failure_rate": 0.0,
+      "cost_per_triplet": 0.0009896544,
+      "latency_per_triplet": 11.501328595699306,
+      "false_approvals": 0,
+      "bad_cases": 4,
+      "stp": 0.3333333333333333,
+      "review": 0.5
+    }
+  }
+}
