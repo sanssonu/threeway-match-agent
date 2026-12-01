@@ -18,6 +18,7 @@ from threeway.explain import LlmExplainer, attach
 from threeway.extract.base import Extractor
 from threeway.extract.confidence import document_confidence
 from threeway.link import link_documents
+from threeway.match import Similarity, lexical_similarity
 from threeway.pipeline import process
 from threeway.rules import Tolerances
 from threeway.schemas import (
@@ -43,6 +44,7 @@ def decide(
     extra_grns: list[GoodsReceipt] | None = None,
     second: Extractor | None = None,
     tol: Tolerances | None = None,
+    sim: Similarity = lexical_similarity,
 ) -> MatchResult:
     """Extract the documents and return the match decision.
 
@@ -89,7 +91,7 @@ def decide(
     if grn is not None:
         conf["grn"] = document_confidence(grn, twin.get(id(grn)))[0]
 
-    result = process(invoice, pos, grns, prior_invoices, tol=tol, doc_confidence=conf)
+    result = process(invoice, pos, grns, prior_invoices, tol=tol, sim=sim, doc_confidence=conf)
     if failed:
         # An unreadable PO/GRN might have been the right one, so a missing link is not "unmatched".
         result.evidence["extraction_errors"] = failed
@@ -112,13 +114,23 @@ def main() -> None:
     ap.add_argument("--engine", default="nova-lite", help="key from eval.extraction.ENGINES")
     ap.add_argument("--region", default="ap-southeast-2")
     ap.add_argument("--cross-check", default=None, help="second engine key; disagreement => review")
+    ap.add_argument(
+        "--embeddings",
+        action="store_true",
+        help="pair lines with Titan embeddings (far better when descriptions are reworded)",
+    )
     ap.add_argument("--llm-explain", default=None, help="Bedrock model id for the LLM note")
     args = ap.parse_args()
 
     explainer = LlmExplainer(args.llm_explain, region=args.region) if args.llm_explain else None
+    sim = lexical_similarity
+    if args.embeddings:
+        from threeway.embed import EmbeddingSimilarity, TitanEmbedder
+
+        sim = EmbeddingSimilarity(TitanEmbedder(region=args.region), "embedding")
     second = _engine(args.cross_check, args.region) if args.cross_check else None
     result = decide(_engine(args.engine, args.region), args.invoice, args.pos, args.grns,
-                    explainer=explainer, second=second)  # fmt: skip
+                    explainer=explainer, second=second, sim=sim)  # fmt: skip
     print(result.explanation)
     print(json.dumps({"status": result.status.value, "reason_codes": result.reason_codes}))
 

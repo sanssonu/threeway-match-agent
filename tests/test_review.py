@@ -79,3 +79,32 @@ def test_build_queue_keeps_only_cases_needing_a_human(tmp_path):
     assert [c.case_id for c in cases] == [bad.triplet_id]
     assert cases[0].status == Status.EXCEPTION and cases[0].explanation
     assert len(build_queue(folders, PerFolder(), include_approved=True)) == 2
+
+
+def test_corrections_label_agreement_and_audited_false_approval(tmp_path):
+    from threeway.review import correction_report, export_corrections
+
+    flagged, _ = _case(0, Discrepancy.TAX_ERROR)
+    other, _ = _case(1, Discrepancy.QTY_OVERBILLED)
+    audited, _ = _case(2, Discrepancy.CLEAN)
+    audited = audited.model_copy(update={"audit": True, "status": Status.APPROVE})
+    cases = [flagged, other, audited]
+    log = tmp_path / "actions.jsonl"
+    record_action(log, flagged.case_id, "REJECT", "tax is wrong")  # agrees with EXCEPTION
+    record_action(log, other.case_id, "APPROVE", "fine actually")  # a false alarm
+    record_action(log, audited.case_id, "REJECT", "should not have been paid")
+    cs = export_corrections(cases, log)
+    assert [c.agrees for c in cs] == [True, False, False]
+    rep = correction_report(cs)
+    assert rep["reviewed"] == 3 and rep["false_alarms"] == 1 and rep["confirmed_problems"] == 1
+    assert rep["audited"] == 1 and rep["false_approvals_found"] == 1
+
+
+def test_audit_sample_is_stable_and_proportional():
+    from threeway.review import _in_sample
+
+    ids = [f"T{i:05d}" for i in range(5000)]
+    picks = [_in_sample(i, 0.1) for i in ids]
+    assert picks == [_in_sample(i, 0.1) for i in ids]
+    assert 0.07 < sum(picks) / len(ids) < 0.13
+    assert not any(_in_sample(i, 0.0) for i in ids)

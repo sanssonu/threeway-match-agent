@@ -14,6 +14,7 @@ pays anything, it only records what the reviewer decided.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -36,6 +37,7 @@ class Case(BaseModel):
     files: dict[str, str] = Field(default_factory=dict)  # "po" | "grn" | "invoice" -> path
     expected_status: Status | None = None  # known only for synthetic data
     degradation: str | None = None
+    audit: bool = False  # an APPROVE the system made, sampled so a human can check it
 
 
 class Action(BaseModel):
@@ -52,6 +54,7 @@ def make_case(
     files: dict[str, Path],
     expected: Status | None = None,
     degradation: str | None = None,
+    audit: bool = False,
 ) -> Case:
     return Case(
         case_id=case_id,
@@ -62,6 +65,7 @@ def make_case(
         files={k: str(v) for k, v in files.items()},
         expected_status=expected,
         degradation=degradation,
+        audit=audit,
     )
 
 
@@ -70,8 +74,13 @@ def build_queue(
     extractor: Extractor,
     pool: list[GroundTruth] | None = None,
     include_approved: bool = False,
+    audit_fraction: float = 0.0,
 ) -> list[Case]:
-    """Decide every triplet folder; keep the ones that need a human (all, if asked)."""
+    """Decide every triplet folder; keep the ones that need a human (all, if asked).
+
+    ``audit_fraction`` also queues a deterministic sample of the system's APPROVEs. Reviewers
+    otherwise never see approvals, so a wrongly approved invoice could never be discovered.
+    """
     pool = pool or []
     cases: list[Case] = []
     for n, folder in enumerate(folders):
@@ -90,11 +99,26 @@ def build_queue(
             extra_pos=[d.po for d in others],
             extra_grns=[d.grn for d in others],
         )
-        if include_approved or result.status != Status.APPROVE:
+        audited = result.status == Status.APPROVE and _in_sample(gt.triplet_id, audit_fraction)
+        if include_approved or result.status != Status.APPROVE or audited:
             cases.append(
-                make_case(gt.triplet_id, result, files, gt.expected_status, gt.degradation)
+                make_case(
+                    gt.triplet_id,
+                    result,
+                    files,
+                    gt.expected_status,
+                    gt.degradation,
+                    audit=audited and not include_approved,
+                )
             )
     return cases
+
+
+def _in_sample(case_id: str, fraction: float) -> bool:
+    """Stable pseudo-random membership: the same case is always in or out of the sample."""
+    if fraction <= 0:
+        return False
+    return int(hashlib.sha1(case_id.encode()).hexdigest(), 16) % 10_000 < fraction * 10_000
 
 
 def save_queue(cases: list[Case], path: Path) -> None:
@@ -141,6 +165,66 @@ def pending(cases: list[Case], log: Path) -> list[Case]:
     return [c for c in cases if c.case_id not in done]
 
 
+LABELS = {"APPROVE": Status.APPROVE, "REJECT": Status.EXCEPTION, "ESCALATE": Status.NEEDS_REVIEW}
+
+
+class Correction(BaseModel):
+    """One reviewed case as an eval case: what the system said and what a human decided."""
+
+    case_id: str
+    system_status: Status
+    reason_codes: list[str]
+    reviewer_action: str
+    label: Status  # the human's decision as a Status (APPROVE / EXCEPTION / NEEDS_REVIEW)
+    agrees: bool
+    audit: bool
+    note: str = ""
+    files: dict[str, str] = Field(default_factory=dict)
+    expected_status: Status | None = None  # synthetic ground truth, when known
+
+
+def export_corrections(cases: list[Case], log: Path) -> list[Correction]:
+    done = latest_actions(log)
+    out = []
+    for c in cases:
+        a = done.get(c.case_id)
+        if a is None:
+            continue
+        label = LABELS[a.action]
+        out.append(
+            Correction(
+                case_id=c.case_id,
+                system_status=c.status,
+                reason_codes=c.reason_codes,
+                reviewer_action=a.action,
+                label=label,
+                agrees=label == c.status,
+                audit=c.audit,
+                note=a.note,
+                files=c.files,
+                expected_status=c.expected_status,
+            )
+        )
+    return out
+
+
+def correction_report(corrections: list[Correction]) -> dict:
+    """How well the system matched the humans. A reviewer overturning an audited APPROVE is a
+    *false approval found in production*, the one number that must stay at zero."""
+    n = len(corrections)
+    audited = [c for c in corrections if c.audit]
+    flagged = [c for c in corrections if not c.audit]
+    return {
+        "reviewed": n,
+        "agree_rate": sum(c.agrees for c in corrections) / n if n else None,
+        "false_alarms": sum(c.label == Status.APPROVE for c in flagged),  # flagged, human approved
+        "confirmed_problems": sum(c.label == Status.EXCEPTION for c in flagged),
+        "escalated": sum(c.label == Status.NEEDS_REVIEW for c in flagged),
+        "audited": len(audited),
+        "false_approvals_found": sum(c.label != Status.APPROVE for c in audited),
+    }
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Build a review queue from rendered triplets.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -152,7 +236,20 @@ def main() -> None:
     b.add_argument("--out", type=Path, default=Path("data/review/queue.json"))
     b.add_argument("--seed", type=int, default=42, help="seed of the distractor pool")
     b.add_argument("--all", action="store_true", help="include approved cases")
+    b.add_argument("--audit", type=float, default=0.0, help="share of APPROVEs to queue (0-1)")
+    e = sub.add_parser("export", help="turn reviewer actions into eval cases and a report")
+    e.add_argument("--queue", type=Path, default=Path("data/review/queue.json"))
+    e.add_argument("--out", type=Path, default=Path("data/review/corrections.jsonl"))
     args = ap.parse_args()
+
+    if args.cmd == "export":
+        qpath = args.queue
+        corrections = export_corrections(load_queue(qpath), qpath.with_name("actions.jsonl"))
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text("".join(c.model_dump_json() + "\n" for c in corrections))
+        print(f"{len(corrections)} corrections -> {args.out}")
+        print(json.dumps(correction_report(corrections), indent=1))
+        return
 
     from eval.decisions import _distractor_pool
     from eval.extraction import Runner, make_engine
@@ -167,7 +264,7 @@ def main() -> None:
             return runner.run(path, doc_type)
 
     folders = sorted(p for p in args.data.iterdir() if (p / "truth.json").exists())
-    cases = build_queue(folders, CachedOnly(), _distractor_pool(args.seed), args.all)
+    cases = build_queue(folders, CachedOnly(), _distractor_pool(args.seed), args.all, args.audit)
     save_queue(cases, args.out)
     print(f"{len(cases)} of {len(folders)} triplets need review -> {args.out}")
 

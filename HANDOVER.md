@@ -78,6 +78,8 @@ and `export DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib`). Test with `uv run py
 | `explain.py` | Plain-English explanation of a decision. Deterministic by default; an optional LLM note is accepted only if every number in it already appears in the rule facts, and it can never change the status or reason codes. |
 | `agent.py` | File-to-decision entry point: `decide(extractor, invoice, pos, grns)` extracts every file, derives confidence, runs the pipeline, attaches the explanation. An unreadable invoice gives `NEEDS_REVIEW` (`EXTRACTION_FAILED`); an unreadable PO or GRN can never produce an approval. CLI: `python -m threeway.agent`. |
 | `review.py` | Review queue: builds cases from triplets (every non-APPROVE decision), saves them as JSON, and records reviewer actions (APPROVE, REJECT, ESCALATE) in an append-only log. CLI: `python -m threeway.review build`. |
+| `embed.py` | Optional Titan-embedding description similarity for `match.align_lines` (`EmbeddingSimilarity`, `--embeddings` in `agent.py`). Memoised and cached on disk. On a hard stress set (SKUs removed, equal quantities, reworded GRN) lexical misaligns 730/1,012 triplets and embedding 33/1,012, with 0/1,100 on the normal set (`eval/reports/alignment.md`, `python -m eval.alignment`). Lexical stays the default. An LLM tie-break was deliberately not built: an ambiguous pairing already routes to human review, and an LLM choosing which lines are compared would put a model inside the decision. |
+| `handler.py`, `tracing.py` | AWS Lambda entry point (S3 keys in, decision stored in DynamoDB, history used for duplicate checks) and per-step JSON logging. |
 
 **Rules detail**
 
@@ -119,19 +121,25 @@ scoring under 0.75, a similarity-based line match under 0.60, or document confid
   `scripts/make_bda_blueprints.py` (22 / 21 / 15 fields for invoice / PO / GRN, all under BDA's
   30-field price tier).
 - `scripts/download_docile.py`: download script for the real-document benchmark (DocILE). Licence
-  and access terms are still unverified; do not commit DocILE files.
+  checked on 1 Dec 2026 (see below): non-commercial research only, no redistribution, nothing about
+  publishing results. Do not commit DocILE files, and do not use it for this public repo without
+  asking the organisers.
 - `data/eval30/`: 30 rendered triplets used by the benchmark (gitignored; regenerate with the
   command below).
 - `tests/`: `test_synth`, `test_extract`, `test_docile_script`, `test_rules`, `test_match`,
   `test_normalize`, `test_link`, `test_pipeline`, `test_eval_decisions`, `test_eval_extraction`,
-  `test_bda`, `test_bda_blueprints`, `test_explain_agent`, `test_review`. 2,600 tests, all passing
+  `test_bda`, `test_bda_blueprints`, `test_explain_agent`, `test_review`, `test_embed`, `test_handler`, `test_infra`. 2,616 tests, all passing
   (with `DYLD_FALLBACK_LIBRARY_PATH` set); ruff is clean.
 - `app/review_app.py`: the Streamlit review queue (`uv sync --extra app`, then
   `uv run streamlit run app/review_app.py`). Shows the decision, explanation, rule evidence and the
   three document images, with filters and action buttons. Build a queue first (free when
   extraction is cached):
   `uv run python -m threeway.review build --data data/eval30 --engine nova-lite`.
-- `infra/` is an empty placeholder.
+- `infra/`: the CDK app (`app.py`, `stack.py`) and `infra/README.md` (check, deploy, limits). Synthesise
+  free with `ALERT_EMAIL=you@x.com CDK_DEFAULT_ACCOUNT=<id> uv run python infra/app.py` (needs
+  `uv sync --extra infra`). `Dockerfile` builds the Lambda image. **Not deployed.** The image build
+  was not verified because Docker was not running; the handler's imports were checked against the
+  image's package list. Deploying creates billable resources: get approval first.
 
 ### Commands
 
@@ -368,14 +376,20 @@ Done since the last update: benchmark v2 reviewed, BDA verified on a real invoic
 3. **Real documents or a larger/harder synthetic run.** 150 synthetic triplets is done; the next
    step is DocILE real documents (below) rather than more of the same generator.
 4. **Cross-engine agreement:** built and measured on the 150 triplets (see section 4).
-5. **Review queue follow-ups:** log reviewer corrections as new eval cases. Do not use SageMaker
-   A2I (closed to new customers).
-6. **Improve line matching:** Bedrock embeddings for similarity, plus an LLM tie-break for
-    ambiguous lines.
-7. **Real documents:** verify the DocILE licence, then run a fixed subset of 100-200.
-8. **Phase 4:** CDK stack (S3, Step Functions, Lambda, DynamoDB), Langfuse tracing, an AWS Budget
-    alert (a free safety net worth setting up early), the README (architecture diagram, results
-    tables, failure analysis, "what I would do next"), and a 2-minute demo.
+5. **Review queue:** done, including `python -m threeway.review export` (reviewer actions become eval
+   cases and an agreement report) and `--audit 0.1` (a deterministic sample of APPROVEs is queued so
+   a reviewer can find a wrongly approved invoice). Do not use SageMaker A2I (closed to new customers).
+6. **Line matching:** embeddings done (above). Possible: use them by default if the cost is acceptable.
+7. **Real documents:** none used so far. DocILE's dataset terms (from the access-request form's
+   legal notice; the repo's MIT licence covers only the code): "The dataset can only be used for
+   non-commercial research purposes", "You must not provide or otherwise allow access to the
+   content to any third party", "All rights not expressly granted to you are reserved". Publishing
+   evaluation results is not addressed, and a public portfolio is not an expressly granted use.
+   Access needs the request form (email, affiliation, purpose) and a token. Ask
+   docile-2023-organizers@googlegroups.com before publishing anything derived from it, or find an
+   openly licensed invoice dataset instead.
+8. **Phase 4:** CDK stack written and tested but not deployed (deploy needs approval and Docker);
+    Langfuse exporter not wired; README done; a 2-minute demo recording is still to do.
 
 **Original targets** (from `HANDOVER_original.md`, recalibrate after a real run): header accuracy
 >=95% clean and >=88% degraded; line-item F1 >=90% clean; exception recall >=95% per type; zero

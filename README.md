@@ -32,8 +32,11 @@ invoice that gets paid), which must be zero.
 | Align lines | `match.py` | SKU match, then description + qty + price scored and solved as a 1:1 assignment |
 | Rules | `rules.py`, `config/tolerances.yaml` | Price, quantity, over-receipt, extra line, tax, totals, duplicates |
 | Route | `pipeline.py` | Weak link / alignment / extraction confidence downgrades APPROVE to NEEDS_REVIEW only |
+| Embeddings (optional) | `embed.py` | Titan text embeddings as the description similarity: on reworded lines with equal quantities, misaligned triplets drop from 72% to 3.3% (`eval/reports/alignment.md`) |
 | Explain | `explain.py` | Deterministic text; optional LLM note, rejected if it contains any number not in the facts |
-| Entry point | `agent.py` | Files in, decision out |
+| Entry point | `agent.py` | Files in, decision out (`--cross-check`, `--embeddings`, `--llm-explain` are optional) |
+| Review | `review.py`, `app/review_app.py` | Streamlit queue; reviewer actions are exported as eval cases; a sample of APPROVEs is audited so false approvals can be found |
+| Deploy | `infra/`, `handler.py` | CDK: S3, Step Functions, Lambda (container), DynamoDB, SQS, budget alert. Synthesised and tested, not deployed (`infra/README.md`) |
 
 ## Results (synthetic data; absolute numbers are optimistic, treat as a baseline)
 
@@ -101,6 +104,30 @@ Full per-engine tables: `eval/reports/failure_analysis.md` (`python -m eval.fail
 Limitations: 150 triplets is still small, the documents are synthetic (a generator that keeps
 documents mutually consistent), and Textract could not be run. Treat absolute numbers as a baseline.
 
+## Try it (about 5 minutes, about $0.01 of Bedrock)
+
+```bash
+export DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib AWS_PROFILE=<profile> AWS_REGION=ap-southeast-2
+uv run python -m threeway.synth --n 150 --seed 42 --out data/eval150
+D=data/eval150
+
+# 1. a clean triplet: approved
+uv run python -m threeway.agent --invoice $D/T0042-00000/invoice.pdf \
+  --pos $D/T0042-00000/po.pdf --grns $D/T0042-00000/grn.pdf --engine nova-lite
+# 2. an over-billed invoice: exception, with the reason in plain English
+uv run python -m threeway.agent --invoice $D/T0042-00021/invoice.pdf \
+  --pos $D/T0042-00021/po.pdf --grns $D/T0042-00021/grn.pdf --engine nova-lite
+# 3. an invoice with an extra line that is not on the PO
+uv run python -m threeway.agent --invoice $D/T0042-00033/invoice.pdf \
+  --pos $D/T0042-00033/po.pdf --grns $D/T0042-00033/grn.pdf --engine nova-lite
+
+# 4. the human review queue (free once the extraction is cached)
+uv sync --extra app
+uv run python -m threeway.review build --data $D --engine nova-lite --audit 0.1
+uv run streamlit run app/review_app.py
+uv run python -m threeway.review export          # reviewer actions -> eval cases + agreement report
+```
+
 ## Quick start
 
 ```bash
@@ -133,4 +160,10 @@ AWS_PROFILE=<profile> uv run python -m threeway.agent \
 
 ## Not done yet
 
-AWS deployment (CDK, Step Functions), tracing, and a real-document subset (DocILE).
+- **Not deployed:** the CDK stack is synthesised and unit-tested, but nobody has run `cdk deploy`,
+  and the Lambda container image has not been built (see `infra/README.md`).
+- **Tracing** is structured logs plus X-Ray; no Langfuse exporter is wired.
+- **Real documents:** none used. DocILE's terms allow only non-commercial research use and forbid
+  redistribution, and say nothing about publishing results, so it was not used.
+- **Blocked in the lab account:** Textract (organisation policy) and Claude Haiku 5.5 (Marketplace
+  agreement).

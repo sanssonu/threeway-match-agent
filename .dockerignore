@@ -1,0 +1,13 @@
+.git
+.venv
+data
+eval
+tests
+app
+scripts
+infra
+cdk.out
+__pycache__
+*.pyc
+.env
+HANDOVER*.md

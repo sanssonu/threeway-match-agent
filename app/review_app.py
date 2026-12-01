@@ -59,6 +59,8 @@ labels = {
 case = labels[st.selectbox("Case", list(labels))]
 
 st.subheader(f"{case.case_id}: {case.status.value}")
+if case.audit:
+    st.warning("Audit sample: the system APPROVED this. Check it; Reject if it should not be paid.")
 st.markdown(case.explanation or "_No explanation._")
 if show_expected and case.expected_status:
     st.caption(f"Expected (ground truth): {case.expected_status.value}")
