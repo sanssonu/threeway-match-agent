@@ -56,6 +56,10 @@ ENGINES = {
     "sonnet": ("vlm", "au.anthropic.claude-sonnet-5-5", 2.20, 11.00),
     "nova-pro": ("vlm", "amazon.nova-pro-v1:0", 0.84, 3.36),
     "nova-lite": ("vlm", "amazon.nova-lite-v1:0", 0.063, 0.252),
+    # Sonnet 4.6 via the au. profile: list $3/$15 plus the ~10% regional premium seen on Haiku 4.5.
+    # Nova 2 Lite: price NOT found in the AWS price list; 0.30/2.50 is from memory, so verify.
+    "sonnet46": ("vlm", "au.anthropic.claude-sonnet-4-6", 3.30, 16.50),
+    "nova2-lite": ("vlm", "global.amazon.nova-2-lite-v1:0", 0.30, 2.50),
     "textract": ("textract", None, 0.01, 0.0),
     "bda": ("bda", None, 0.04, 0.0),
 }

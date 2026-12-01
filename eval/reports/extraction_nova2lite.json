@@ -1,0 +1,60 @@
+{
+  "nova2-lite": {
+    "all": {
+      "n": 150,
+      "header_acc": 0.8875,
+      "line_f1": 0.7716567743561207,
+      "doc_failure_rate": 0.022222222222222223,
+      "cost_per_triplet": 0.006262616666666667,
+      "latency_per_triplet": 15.592108487826675,
+      "false_approvals": 0,
+      "bad_cases": 80,
+      "stp": 0.17142857142857143,
+      "review": 0.6733333333333333,
+      "false_exc": 0.08571428571428572,
+      "exc_precision": 0.8378378378378378
+    },
+    "clean": {
+      "n": 50,
+      "header_acc": 0.9359259259259259,
+      "line_f1": 0.8805291005291005,
+      "doc_failure_rate": 0.0,
+      "cost_per_triplet": 0.00640605,
+      "latency_per_triplet": 14.101176647580287,
+      "false_approvals": 0,
+      "bad_cases": 23,
+      "stp": 0.2962962962962963,
+      "review": 0.64,
+      "false_exc": 0.0,
+      "exc_precision": 1.0
+    },
+    "photo": {
+      "n": 50,
+      "header_acc": 0.8404629629629629,
+      "line_f1": 0.6570204178537512,
+      "doc_failure_rate": 0.04666666666666667,
+      "cost_per_triplet": 0.0061369499999999995,
+      "latency_per_triplet": 12.687634594259725,
+      "false_approvals": 0,
+      "bad_cases": 30,
+      "stp": 0.05,
+      "review": 0.8,
+      "false_exc": 0.1,
+      "exc_precision": 0.7777777777777778
+    },
+    "scanned": {
+      "n": 50,
+      "header_acc": 0.8861111111111112,
+      "line_f1": 0.7774208046855106,
+      "doc_failure_rate": 0.02,
+      "cost_per_triplet": 0.00624485,
+      "latency_per_triplet": 19.987514221640012,
+      "false_approvals": 0,
+      "bad_cases": 27,
+      "stp": 0.13043478260869565,
+      "review": 0.58,
+      "false_exc": 0.17391304347826086,
+      "exc_precision": 0.7777777777777778
+    }
+  }
+}

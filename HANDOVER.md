@@ -239,6 +239,21 @@ duplicate-detection fix below. **0 false approvals for every engine.**
 | Nova Pro | 89.1% | 79.9% | 3.8% | 38.6% | 32.0% | 30.0% | 72.0% | $0.014 |
 | Haiku 4.5 | 84.7% | 81.1% | 9.8% | 50.0% | 39.3% | 15.7% | 80.4% | $0.024 |
 
+Two engines were added afterwards (`nova2-lite`, `sonnet46` in `eval/extraction.py`; prices: Sonnet
+4.6 $3.30/$16.50 per M tokens via the au. profile, confirmed against the AWS price list; the Nova 2
+Lite price of $0.30/$2.50 is from memory and is NOT in the price list, verify before quoting):
+
+| Engine | Triplets | Header acc | Line F1 | Doc failures | Straight-through | False exc. | $/triplet | False approvals |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Sonnet 4.6 | 50 | 99.9% | 99.0% | 0.0% | 87.0% | 13.0% | $0.073 | 0/27 |
+| Nova 2 Lite | 150 | 88.8% | 77.2% | 2.2% | 17.1% | 8.6% | $0.006 | 0/80 |
+
+On the same 50 triplets (`eval/reports/extraction_50_compare.md`) Sonnet 4.6 beats every other engine;
+on photos it scores 100% header / 97.4% line F1 with no failures. Sonnet was run on 50 triplets only
+(cost $3.66); extend it with `--engines sonnet46 --workers 3` if wanted (about $7 more for the other
+100). Nova 2 Lite cost $0.94. Claude Sonnet 5.5, GPT-5.6, Claude Sonnet 4.5 and Kimi were tried and
+are not usable here (access denied, not found, or no image support).
+
 Spend for this run: about $17 (BDA $13.68, vision models about $3). The earlier BDA runs on the 30
 triplets cost about $6.84 more. Details of failures are in `eval/reports/failure_analysis.md` and
 summarised in the README.
