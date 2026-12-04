@@ -137,9 +137,13 @@ scoring under 0.75, a similarity-based line match under 0.60, or document confid
   `uv run python -m threeway.review build --data data/eval30 --engine nova-lite`.
 - `infra/`: the CDK app (`app.py`, `stack.py`) and `infra/README.md` (check, deploy, limits). Synthesise
   free with `ALERT_EMAIL=you@x.com CDK_DEFAULT_ACCOUNT=<id> uv run python infra/app.py` (needs
-  `uv sync --extra infra`). `Dockerfile` builds the Lambda image. **Not deployed.** The image build
-  was not verified because Docker was not running; the handler's imports were checked against the
-  image's package list. Deploying creates billable resources: get approval first.
+  `uv sync --extra infra`). `Dockerfile` builds the Lambda image. **Deployed on 3 Dec 2026**
+  (stack `ThreewayMatch`, ap-southeast-2, no `ALERT_EMAIL` so no budget alarm). The image builds and
+  pushes; one smoke-test run went S3 -> Step Functions -> Lambda -> DynamoDB -> review queue. The
+  Bedrock call itself is refused (`Error 002: Access to Bedrock models is not allowed for this
+  account`, same from CLI user and console admin role, so an account-level block), and the handler
+  failed safe with NEEDS_REVIEW / EXTRACTION_FAILED. To finish: get Bedrock re-enabled, rerun the
+  smoke test in `infra/README.md`, then `npx aws-cdk destroy` if not needed (~$0.10/month idle).
 
 ### Commands
 
@@ -403,7 +407,7 @@ Done since the last update: benchmark v2 reviewed, BDA verified on a real invoic
    Access needs the request form (email, affiliation, purpose) and a token. Ask
    docile-2023-organizers@googlegroups.com before publishing anything derived from it, or find an
    openly licensed invoice dataset instead.
-8. **Phase 4:** CDK stack written and tested but not deployed (deploy needs approval and Docker);
+8. **Phase 4:** CDK stack deployed once, working up to the Bedrock call (blocked at account level);
     Langfuse exporter not wired; README done; a 2-minute demo recording is still to do.
 
 **Original targets** (from `HANDOVER_original.md`, recalibrate after a real run): header accuracy

@@ -51,4 +51,9 @@ Tear down: `npx aws-cdk destroy` (the bucket and table are retained on purpose; 
   ERP by vendor.
 - Tracing is structured logs plus X-Ray. A Langfuse exporter can be attached with
   `tracing.add_exporter`, but none is wired (it needs an account and keys).
-- The stack has been synthesised and unit-tested, but not deployed.
+- Deployed once (3 Dec 2026, ap-southeast-2): the container image builds and pushes, and a Step
+  Functions run reached Lambda, DynamoDB and the review queue. The live Bedrock call has not
+  succeeded, because the lab account's Bedrock access was switched off (`Error 002: Access to
+  Bedrock models is not allowed for this account`). With no readable documents the handler failed
+  safe: NEEDS_REVIEW with EXTRACTION_FAILED, never an approval. The stack was deployed without
+  `ALERT_EMAIL`, so it has no budget alarm.

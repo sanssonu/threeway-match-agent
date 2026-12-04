@@ -36,7 +36,7 @@ invoice that gets paid), which must be zero.
 | Explain | `explain.py` | Deterministic text; optional LLM note, rejected if it contains any number not in the facts |
 | Entry point | `agent.py` | Files in, decision out (`--cross-check`, `--embeddings`, `--llm-explain` are optional) |
 | Review | `review.py`, `app/review_app.py` | Streamlit queue; reviewer actions are exported as eval cases; a sample of APPROVEs is audited so false approvals can be found |
-| Deploy | `infra/`, `handler.py` | CDK: S3, Step Functions, Lambda (container), DynamoDB, SQS, budget alert. Synthesised and tested, not deployed (`infra/README.md`) |
+| Deploy | `infra/`, `handler.py` | CDK: S3, Step Functions, Lambda (container), DynamoDB, SQS, budget alert. Deployed once and tested up to the model call (`infra/README.md`) |
 
 ## Results (synthetic data; absolute numbers are optimistic, treat as a baseline)
 
@@ -182,8 +182,9 @@ AWS_PROFILE=<profile> uv run python -m threeway.agent \
 
 ## Not done yet
 
-- **Not deployed:** the CDK stack is synthesised and unit-tested, but nobody has run `cdk deploy`,
-  and the Lambda container image has not been built (see `infra/README.md`).
+- **Live Bedrock call from the deployed stack:** the CDK stack deploys and the image builds, but the
+  account's Bedrock access was switched off after the benchmark runs, so no real extraction has run
+  in AWS yet. It failed safe (NEEDS_REVIEW, never APPROVE). See `infra/README.md`.
 - **Tracing** is structured logs plus X-Ray; no Langfuse exporter is wired.
 - **Real documents:** none used. DocILE's terms allow only non-commercial research use and forbid
   redistribution, and say nothing about publishing results, so it was not used.
